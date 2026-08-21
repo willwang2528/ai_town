@@ -2,6 +2,7 @@
 import { storeToRefs } from 'pinia';
 import { computed, onMounted } from 'vue';
 
+import { useChatStore } from './stores/chat';
 import { useNpcDetailStore } from './stores/npc-detail';
 import { useWorldStore } from './stores/world';
 
@@ -15,6 +16,14 @@ const {
   isLoading: isDetailLoading,
   loadError: detailError
 } = storeToRefs(npcDetailStore);
+const chatStore = useChatStore();
+const {
+  message: chatMessage,
+  response: chatResponse,
+  isSending: isChatSending,
+  sendError: chatError,
+  canSend: canSendChat
+} = storeToRefs(chatStore);
 
 const locations = computed(() =>
   (world.value?.locations ?? []).map((location) => ({
@@ -30,6 +39,11 @@ const detailLocationName = computed(() => {
 
 function npcName(npcId: string): string {
   return world.value?.npcs.find((npc) => npc.id === npcId)?.name ?? npcId;
+}
+
+function selectNpc(npcId: string): void {
+  chatStore.selectNpc(npcId);
+  void npcDetailStore.selectNpc(npcId);
 }
 
 async function advanceTurn(): Promise<void> {
@@ -126,7 +140,7 @@ onMounted(() => {
                   type="button"
                   :aria-pressed="selectedNpcId === npc.id"
                   :aria-label="`选择 ${npc.name}，${npc.identity}`"
-                  @click="npcDetailStore.selectNpc(npc.id)"
+                  @click="selectNpc(npc.id)"
                 >
                   <span class="npc-mark" aria-hidden="true">{{ npc.name.slice(0, 1) }}</span>
                   <span class="npc-copy">
@@ -222,6 +236,44 @@ onMounted(() => {
                 </ol>
               </section>
             </div>
+
+            <section class="chat-panel" aria-labelledby="chat-title">
+              <header class="chat-heading">
+                <div>
+                  <p class="eyebrow">玩家来信</p>
+                  <h3 id="chat-title">和 {{ npcDetail.name }} 说句话</h3>
+                </div>
+                <span>回复会体现镇民人设</span>
+              </header>
+
+              <div v-if="chatResponse" class="chat-reply" aria-live="polite">
+                <span class="chat-mode">{{ chatResponse.mode }}</span>
+                <p>{{ chatResponse.reply }}</p>
+              </div>
+
+              <div v-if="chatError" class="chat-error" role="alert">
+                {{ chatError }}原消息已保留，可再次发送。
+              </div>
+
+              <div class="chat-compose">
+                <textarea
+                  v-model="chatMessage"
+                  aria-label="对话消息"
+                  :disabled="isChatSending"
+                  :placeholder="`给${npcDetail.name}留一句话…`"
+                  maxlength="280"
+                  rows="2"
+                ></textarea>
+                <button
+                  class="send-button"
+                  type="button"
+                  :disabled="!canSendChat"
+                  @click="chatStore.send"
+                >
+                  {{ isChatSending ? '发送中…' : '发送' }}
+                </button>
+              </div>
+            </section>
           </template>
         </aside>
       </section>

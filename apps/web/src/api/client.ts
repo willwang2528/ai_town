@@ -1,8 +1,11 @@
 import {
+  ChatRequestSchema,
+  ChatResponseSchema,
   ErrorResponseSchema,
   NpcDetailResponseSchema,
   TickResponseSchema,
   WorldResponseSchema,
+  type ChatResponse,
   type NpcDetailResponse,
   type TickResponse,
   type WorldResponse
@@ -89,4 +92,34 @@ export async function postWorldTick(): Promise<TickResponse> {
   }
 
   return tick.data;
+}
+
+export async function postNpcChat(npcId: string, message: string): Promise<ChatResponse> {
+  const request = ChatRequestSchema.safeParse({ message });
+  if (!request.success) {
+    throw new ApiError('INVALID_CHAT_MESSAGE', '消息应为 1 至 280 个字符。', 400);
+  }
+
+  const response = await fetch(`/api/npcs/${encodeURIComponent(npcId)}/chat`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(request.data)
+  });
+  const body = await readJson(response);
+
+  if (!response.ok) {
+    const error = ErrorResponseSchema.safeParse(body);
+    throw new ApiError(
+      error.success ? error.data.error.code : 'CHAT_UNAVAILABLE',
+      error.success ? error.data.error.message : '对话服务暂时不可用。',
+      response.status
+    );
+  }
+
+  const chat = ChatResponseSchema.safeParse(body);
+  if (!chat.success) {
+    throw new ApiError('INVALID_CHAT', '对话回执格式不完整。', response.status);
+  }
+
+  return chat.data;
 }
