@@ -1,0 +1,123 @@
+<script setup lang="ts">
+import type { NpcSummary } from '@aitown/contracts';
+import { storeToRefs } from 'pinia';
+import { computed, onMounted, ref } from 'vue';
+
+import { useWorldStore } from './stores/world';
+
+const worldStore = useWorldStore();
+const { world, isLoading, loadError } = storeToRefs(worldStore);
+const selectedNpcId = ref<string | null>(null);
+
+const locations = computed(() =>
+  (world.value?.locations ?? []).map((location) => ({
+    ...location,
+    npcs: (world.value?.npcs ?? []).filter((npc) => npc.locationId === location.id)
+  }))
+);
+
+function selectNpc(npc: NpcSummary): void {
+  selectedNpcId.value = npc.id;
+}
+
+onMounted(() => {
+  void worldStore.loadWorld();
+});
+</script>
+
+<template>
+  <div class="town-shell">
+    <header class="ledger-header" aria-labelledby="town-title">
+      <div>
+        <p class="eyebrow">暮灯镇务台账 · 实时抄录</p>
+        <h1 id="town-title">{{ world?.townName ?? 'AI 小镇' }}</h1>
+      </div>
+
+      <dl v-if="world" class="town-clock" aria-label="小镇时间">
+        <div>
+          <dt>镇钟</dt>
+          <dd>{{ world.time }}</dd>
+        </div>
+        <div>
+          <dt>回合</dt>
+          <dd>{{ world.turn }}</dd>
+        </div>
+      </dl>
+    </header>
+
+    <main>
+      <section v-if="isLoading" class="notice-card" aria-live="polite">
+        <span class="lamp-pulse" aria-hidden="true"></span>
+        正在抄录小镇近况…
+      </section>
+
+      <section v-else-if="loadError" class="notice-card error-card" role="alert">
+        <p>{{ loadError }}</p>
+        <button class="retry-button" type="button" @click="worldStore.loadWorld">重试</button>
+      </section>
+
+      <section v-else-if="world" class="town-map" aria-labelledby="map-title">
+        <div class="map-heading">
+          <div>
+            <p class="eyebrow">地点巡览</p>
+            <h2 id="map-title">今晚，镇民们在哪里</h2>
+          </div>
+          <p class="map-note">选择一位镇民，记下你的下一站。</p>
+        </div>
+
+        <div class="lamp-route" aria-hidden="true">
+          <span></span>
+        </div>
+
+        <div class="location-grid">
+          <article
+            v-for="(location, index) in locations"
+            :key="location.id"
+            class="location-card"
+            :data-location-id="location.id"
+          >
+            <header class="location-heading">
+              <span class="map-index" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
+              <div>
+                <p class="location-label">灯路站点</p>
+                <h3>{{ location.name }}</h3>
+              </div>
+            </header>
+
+            <ul v-if="location.npcs.length" class="npc-list">
+              <li v-for="npc in location.npcs" :key="npc.id">
+                <button
+                  class="npc-card"
+                  :class="{ selected: selectedNpcId === npc.id }"
+                  type="button"
+                  :aria-pressed="selectedNpcId === npc.id"
+                  :aria-label="`选择 ${npc.name}，${npc.identity}`"
+                  @click="selectNpc(npc)"
+                >
+                  <span class="npc-mark" aria-hidden="true">{{ npc.name.slice(0, 1) }}</span>
+                  <span class="npc-copy">
+                    <strong>{{ npc.name }}</strong>
+                    <small>{{ npc.identity }} · {{ npc.status }}</small>
+                  </span>
+                  <span class="action-stamp">{{ npc.currentAction }}</span>
+                </button>
+              </li>
+            </ul>
+            <p v-else class="empty-location">此刻无人停留</p>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="ledger-footer">
+      <span>资料来源</span>
+      <strong>小镇后台 API</strong>
+      <span class="footer-rule" aria-hidden="true"></span>
+      <span>所有近况以后台回执为准</span>
+    </footer>
+  </div>
+</template>
+
+<style scoped>
+@import './styles.css';
+</style>
