@@ -1,9 +1,12 @@
+import { ChatRequestSchema, ChatResponseSchema } from '@aitown/contracts';
 import Fastify, { type FastifyInstance } from 'fastify';
 
 import {
-  ProductMockDecisionProvider,
-  type DecisionProvider
-} from './ai/decision-provider.js';
+  ProductMockAiProvider,
+  createAiProviderFromEnv,
+  type AiProvider
+} from './ai/ai-provider.js';
+import type { DecisionProvider } from './ai/decision-provider.js';
 import { WorldEngine } from './domain/world-engine.js';
 import {
   InMemoryWorldRepository,
@@ -13,13 +16,16 @@ import {
 export interface BuildAppOptions {
   repository?: WorldRepository;
   decisionProvider?: DecisionProvider;
+  aiProvider?: AiProvider;
 }
 
 export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   const app = Fastify({ logger: false });
   const repository = options.repository ?? new InMemoryWorldRepository();
-  const decisionProvider = options.decisionProvider ?? new ProductMockDecisionProvider();
+  const aiProvider = options.aiProvider ?? createAiProviderFromEnv(process.env);
+  const decisionProvider = options.decisionProvider ?? aiProvider;
   const worldEngine = new WorldEngine(repository, decisionProvider);
+  const chatFallback = new ProductMockAiProvider();
 
   app.get('/api/world', async () => repository.getWorld());
 
@@ -39,6 +45,42 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
 
     return npc;
   });
+
+  app.post<{ Params: { id: string } }>(
+    '/api/npcs/:id/chat',
+    async (request, reply) => {
+      const detail = repository.findNpcById(request.params.id);
+
+      if (!detail) {
+        return reply.status(404).send({
+          error: {
+            code: 'NPC_NOT_FOUND',
+            message: 'NPC not found'
+          }
+        });
+      }
+
+      const requestBody = ChatRequestSchema.safeParse(request.body);
+      if (!requestBody.success) {
+        return reply.status(400).send({
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Invalid chat request'
+          }
+        });
+      }
+
+      const { recentActions: _recentActions, ...npc } = detail;
+      const input = { npc, message: requestBody.data.message };
+
+      try {
+        const result = ChatResponseSchema.parse(await aiProvider.chat(input));
+        return reply.send(result);
+      } catch {
+        return reply.send(await chatFallback.chat(input));
+      }
+    }
+  );
 
   return app;
 }
