@@ -1,37 +1,70 @@
-# AI 小镇架构（Contract v1）
+# 架构与关键取舍
 
-## 边界
+## 范围
 
-- 产品事实仅来自《AI 小镇 Web 游戏全栈开发》PDF；M01-M23 是本项目验收编号。
-- Vue/Fastify/Zod、工作区、确定性 seed、覆盖率阈值和多 Agent TDD 是实现选择或用户执行要求，不冒充 PDF 原文。
-- 仅实现基础闭环；数据库、账户、多人、RAG、部署、Docker、Canvas/Cocos 均不在范围内。
+架构服务于 PDF 基础闭环：浏览小镇、选择 NPC、后台自主推进回合、展示结果、与差异 NPC 对话。没有引入数据库、账号、多人、长期记忆、RAG、微服务、Docker 或部署。
 
-## 数据流
+## 模块
+
+| 模块 | 责任 |
+|---|---|
+| `apps/web` | Vue 页面、Pinia 状态、API client、loading/error/retry/防重复状态 |
+| `apps/api` | Fastify 路由、WorldEngine、AI Provider、内存 Repository 与 seed |
+| `packages/contracts` | DTO、枚举语义、Zod Schema、统一错误与 AI 决策契约 |
+| `apps/*/tests`、`tests/contracts` | 领域、API、组件测试 |
+| `tests/e2e` | 无密钥真实浏览器主流程、失败恢复、截图与 Trace |
+
+## 请求流
 
 ```text
-Vue View -> Pinia Store -> typed API client -> Fastify routes
-                                         -> WorldEngine -> in-memory repository
-                                                        -> AI provider facade
-                                                           |- real HTTP provider (server env only)
-                                                           `- deterministic product mock/fallback
+Browser
+  │ GET world / GET detail / POST tick / POST chat
+  ▼
+Vite dev proxy (:5173 → :3001)
+  ▼
+Fastify routes ── validation/error envelope
+  │
+  ├─ read ───────────────► InMemoryWorldRepository
+  ├─ tick ─► WorldEngine ─► AiProvider.decide ─► validate/fallback ─► atomic applyTick
+  └─ chat ───────────────► AiProvider.chat ─────► validate/fallback
 ```
 
-`POST /api/world/tick` 在后台为每名 NPC 构造人物设定、地点、状态、回合和允许行为上下文，校验模型候选的 Schema、action allowlist 与 target allowlist，再原子提交世界状态。模型文本只作为不可信数据解析，永不执行。
+前端只在共享 Schema 校验 API 回执成功后替换状态，不推算或伪造回合结果。
 
-## Contract v1
+## 决策安全边界
 
-- `GET /api/world` -> `WorldResponse`
-- `POST /api/world/tick` -> `TickResponse`
-- `GET /api/npcs/:id` -> `NpcDetailResponse`（历史最新 3 条，倒序）
-- `POST /api/npcs/:id/chat`, body `{ message }` -> `{ reply, mode: "ai" | "mock" }`
-- 错误 -> `{ error: { code, message } }`
-- 决策 -> `{ action: "move" | "work" | "rest", target?, reason }`
+`DecisionContext` 为每名 NPC 传入人物设定、地点、状态、回合、地点列表、允许 action 和允许 target。真实 Provider 与 Product Mock 使用同一 `Decision` 契约。真实输出必须连续通过：
 
-## 可测试性
+1. JSON 解析；
+2. Zod `DecisionSchema`；
+3. action allowlist；
+4. target allowlist。
 
-Repository、时钟、随机源和 AI Provider 均可注入。自动化默认使用 Product Mock；Contract Mock 只服务前端隔离测试，二者分离。
+任一步失败、网络异常、超时或非 2xx 都由 `WorldEngine` 降级到确定性 Mock。模型回复只作为普通字符串返回，由 Vue 文本插值转义；没有 `eval`、命令执行或 HTML 注入通道。
 
-## 视觉方向
+## 状态与一致性
 
-“傍晚镇务台账”：蓝灰夜幕、路灯琥珀、纸张白与青绿状态色；标题使用有叙事感的中文衬线回退，正文和数据采用清晰无衬线/等宽回退。地点是地图分区，回合变化通过“镇钟/行动电报”集中呈现。唯一视觉冒险是可交互的灯路连线，不引入精细美术或游戏引擎。
+- Repository 构造时克隆固定 seed；所有读响应再次克隆，调用方不能修改内部状态。
+- tick 先并行取得所有 NPC 决策，再统一写回；Provider 半途失败不会提交半个回合。
+- 每次提交递增 turn，更新行为/位置/状态并将新记录置顶，历史裁剪为三条。
+- 前端 tick/chat 使用同步 pending 锁防双击；NPC 详情和 chat 使用请求序号丢弃迟到响应。
 
+## Real Provider 与两类 Mock
+
+- `OpenAIResponsesProvider`：后台读取 `OPENAI_API_KEY`、`OPENAI_MODEL`，调用 Responses API；不输出 Authorization 或完整响应体。
+- `ProductMockAiProvider`：产品无密钥/异常时仍可玩的确定性决策与差异化回复。
+- Contract Mock fetch：仅组件测试替代网络边界，用于验证前端严格消费 API；不算产品 Mock。
+
+## 关键取舍
+
+| 选择 | 理由 | 边界 |
+|---|---|---|
+| 内存 Repository | greenfield、本地演示、固定 seed、测试稳定 | 重启丢失运行时状态 |
+| npm workspaces 全 TypeScript | 契约共享，降低前后端漂移 | 不做独立服务版本发布 |
+| Zod 双端校验 | API 与模型输出都不可信 | 不是业务授权系统 |
+| Fastify inject + Playwright | API 快速集成测试与真实浏览器闭环兼顾 | 不做生产压测 |
+| 傍晚镇务台账视觉 | 清晰区分地点、行动与人物档案 | 不追求精细美术或复刻斯坦福小镇 |
+
+## 修改指南
+
+NPC/地点在 `apps/api/src/data/seed.ts`；行为规则在 `apps/api/src/domain/world-engine.ts`；Mock 人设在 `apps/api/src/ai/ai-provider.ts`；契约在 `packages/contracts/src/index.ts`；页面和样式分别在 `apps/web/src/App.vue`、`apps/web/src/styles.css`。
