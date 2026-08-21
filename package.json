@@ -1,0 +1,35 @@
+{
+  "name": "ai-town",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.0.0",
+    "npm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n API,WEB -c yellow,cyan \"npm run dev -w @aitown/api\" \"npm run dev -w @aitown/web\"",
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "npm run typecheck -w @aitown/contracts && npm run typecheck -w @aitown/api && npm run typecheck -w @aitown/web",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "build": "npm run build -w @aitown/contracts && npm run build -w @aitown/api && npm run build -w @aitown/web"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.35.0",
+    "@playwright/test": "^1.55.0",
+    "@types/node": "^22.18.0",
+    "@vitest/coverage-v8": "^4.1.10",
+    "concurrently": "^9.2.1",
+    "eslint": "^9.35.0",
+    "typescript": "^5.9.2",
+    "typescript-eslint": "^8.42.0",
+    "vitest": "^4.1.10"
+  }
+}
+

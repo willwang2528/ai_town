@@ -1,0 +1,71 @@
+import { z } from 'zod';
+
+export const CONTRACT_VERSION = 'v1' as const;
+
+const IdentifierSchema = z.string().trim().min(1).max(64);
+const LabelSchema = z.string().trim().min(1).max(120);
+
+export const LocationSchema = z
+  .object({
+    id: IdentifierSchema,
+    name: LabelSchema
+  })
+  .strict();
+
+export const NpcSummarySchema = z
+  .object({
+    id: IdentifierSchema,
+    name: LabelSchema,
+    identity: LabelSchema,
+    personality: z.string().trim().min(1).max(500),
+    locationId: IdentifierSchema,
+    status: LabelSchema,
+    currentAction: LabelSchema
+  })
+  .strict();
+
+export const ActionRecordSchema = z
+  .object({
+    turn: z.number().int().nonnegative(),
+    action: LabelSchema,
+    description: z.string().trim().min(1).max(500)
+  })
+  .strict();
+
+export const WorldResponseSchema = z
+  .object({
+    townName: LabelSchema,
+    turn: z.number().int().nonnegative(),
+    time: LabelSchema,
+    locations: z.array(LocationSchema).min(2),
+    npcs: z.array(NpcSummarySchema).min(2)
+  })
+  .strict();
+
+export const NpcDetailResponseSchema = NpcSummarySchema.extend({
+  recentActions: z
+    .array(ActionRecordSchema)
+    .max(3)
+    .refine(
+      (actions) => actions.every((item, index) => index === 0 || item.turn <= actions[index - 1]!.turn),
+      { message: 'recentActions must be ordered by descending turn' }
+    )
+}).strict();
+
+export const ErrorResponseSchema = z
+  .object({
+    error: z
+      .object({
+        code: IdentifierSchema,
+        message: z.string().trim().min(1).max(500)
+      })
+      .strict()
+  })
+  .strict();
+
+export type Location = z.infer<typeof LocationSchema>;
+export type NpcSummary = z.infer<typeof NpcSummarySchema>;
+export type ActionRecord = z.infer<typeof ActionRecordSchema>;
+export type WorldResponse = z.infer<typeof WorldResponseSchema>;
+export type NpcDetailResponse = z.infer<typeof NpcDetailResponseSchema>;
+export type ErrorResponse = z.infer<typeof ErrorResponseSchema>;
