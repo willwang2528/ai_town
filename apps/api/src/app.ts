@@ -1,5 +1,8 @@
 import { ChatRequestSchema, ChatResponseSchema } from '@aitown/contracts';
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, {
+  type FastifyError,
+  type FastifyInstance
+} from 'fastify';
 
 import {
   ProductMockAiProvider,
@@ -26,6 +29,33 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   const decisionProvider = options.decisionProvider ?? aiProvider;
   const worldEngine = new WorldEngine(repository, decisionProvider);
   const chatFallback = new ProductMockAiProvider();
+
+  app.setNotFoundHandler(async (_request, reply) =>
+    reply.status(404).send({
+      error: {
+        code: 'ROUTE_NOT_FOUND',
+        message: 'Route not found'
+      }
+    })
+  );
+
+  app.setErrorHandler<FastifyError>(async (error, _request, reply) => {
+    if (error.statusCode === 400) {
+      return reply.status(400).send({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Invalid request'
+        }
+      });
+    }
+
+    return reply.status(500).send({
+      error: {
+        code: 'INTERNAL_ERROR',
+        message: 'An internal error occurred'
+      }
+    });
+  });
 
   app.get('/api/world', async () => repository.getWorld());
 
