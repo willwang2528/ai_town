@@ -102,6 +102,19 @@ export const TickResponseSchema = z
   })
   .strict();
 
+export const ChatRequestSchema = z
+  .object({
+    message: z.string().trim().min(1).max(280)
+  })
+  .strict();
+
+export const ChatResponseSchema = z
+  .object({
+    reply: z.string().trim().min(1).max(2_000),
+    mode: z.enum(['ai', 'mock'])
+  })
+  .strict();
+
 export type Location = z.infer<typeof LocationSchema>;
 export type NpcSummary = z.infer<typeof NpcSummarySchema>;
 export type ActionRecord = z.infer<typeof ActionRecordSchema>;
@@ -111,3 +124,5 @@ export type ErrorResponse = z.infer<typeof ErrorResponseSchema>;
 export type Decision = z.infer<typeof DecisionSchema>;
 export type TickAction = z.infer<typeof TickActionSchema>;
 export type TickResponse = z.infer<typeof TickResponseSchema>;
+export type ChatRequest = z.infer<typeof ChatRequestSchema>;
+export type ChatResponse = z.infer<typeof ChatResponseSchema>;
