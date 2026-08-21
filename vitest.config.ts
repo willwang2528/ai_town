@@ -4,12 +4,29 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   plugins: [vue()],
   test: {
-    environment: 'node',
-    environmentMatchGlobs: [
-      ['apps/web/**/*.test.ts', 'happy-dom'],
-      ['tests/component/**/*.test.ts', 'happy-dom']
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'node',
+          environment: 'node',
+          include: [
+            'apps/api/**/*.test.ts',
+            'packages/**/*.test.ts',
+            'tests/api/**/*.test.ts',
+            'tests/contracts/**/*.test.ts'
+          ]
+        }
+      },
+      {
+        extends: true,
+        test: {
+          name: 'web',
+          environment: 'happy-dom',
+          include: ['apps/web/**/*.test.ts', 'tests/component/**/*.test.ts']
+        }
+      }
     ],
-    include: ['apps/**/*.test.ts', 'packages/**/*.test.ts', 'tests/**/*.test.ts'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json-summary', 'html'],
@@ -24,4 +41,3 @@ export default defineConfig({
     }
   }
 });
-
