@@ -1,8 +1,10 @@
 import {
   ErrorResponseSchema,
   NpcDetailResponseSchema,
+  TickResponseSchema,
   WorldResponseSchema,
   type NpcDetailResponse,
+  type TickResponse,
   type WorldResponse
 } from '@aitown/contracts';
 
@@ -66,4 +68,25 @@ export async function getNpcDetail(npcId: string): Promise<NpcDetailResponse> {
   }
 
   return detail.data;
+}
+
+export async function postWorldTick(): Promise<TickResponse> {
+  const response = await fetch('/api/world/tick', { method: 'POST' });
+  const body = await readJson(response);
+
+  if (!response.ok) {
+    const error = ErrorResponseSchema.safeParse(body);
+    throw new ApiError(
+      error.success ? error.data.error.code : 'TICK_UNAVAILABLE',
+      error.success ? error.data.error.message : '回合暂时无法推进。',
+      response.status
+    );
+  }
+
+  const tick = TickResponseSchema.safeParse(body);
+  if (!tick.success) {
+    throw new ApiError('INVALID_TICK', '回合回执格式不完整。', response.status);
+  }
+
+  return tick.data;
 }

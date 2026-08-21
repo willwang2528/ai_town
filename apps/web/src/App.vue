@@ -6,7 +6,8 @@ import { useNpcDetailStore } from './stores/npc-detail';
 import { useWorldStore } from './stores/world';
 
 const worldStore = useWorldStore();
-const { world, isLoading, loadError } = storeToRefs(worldStore);
+const { world, isLoading, loadError, isTicking, tickError, latestActions } =
+  storeToRefs(worldStore);
 const npcDetailStore = useNpcDetailStore();
 const {
   selectedNpcId,
@@ -27,6 +28,17 @@ const detailLocationName = computed(() => {
   return world.value?.locations.find((location) => location.id === locationId)?.name ?? locationId;
 });
 
+function npcName(npcId: string): string {
+  return world.value?.npcs.find((npc) => npc.id === npcId)?.name ?? npcId;
+}
+
+async function advanceTurn(): Promise<void> {
+  const advanced = await worldStore.advanceTurn();
+  if (advanced && selectedNpcId.value) {
+    await npcDetailStore.selectNpc(selectedNpcId.value);
+  }
+}
+
 onMounted(() => {
   void worldStore.loadWorld();
 });
@@ -40,16 +52,26 @@ onMounted(() => {
         <h1 id="town-title">{{ world?.townName ?? 'AI 小镇' }}</h1>
       </div>
 
-      <dl v-if="world" class="town-clock" aria-label="小镇时间">
-        <div>
-          <dt>镇钟</dt>
-          <dd>{{ world.time }}</dd>
-        </div>
-        <div>
-          <dt>回合</dt>
-          <dd>{{ world.turn }}</dd>
-        </div>
-      </dl>
+      <div v-if="world" class="turn-controls">
+        <dl class="town-clock" aria-label="小镇时间">
+          <div>
+            <dt>镇钟</dt>
+            <dd>{{ world.time }}</dd>
+          </div>
+          <div>
+            <dt>回合</dt>
+            <dd>{{ world.turn }}</dd>
+          </div>
+        </dl>
+        <button
+          class="tick-button"
+          type="button"
+          :disabled="isTicking"
+          @click="advanceTurn"
+        >
+          {{ isTicking ? '推进回合中…' : '推进回合' }}
+        </button>
+      </div>
     </header>
 
     <main>
@@ -64,6 +86,11 @@ onMounted(() => {
       </section>
 
       <section v-else-if="world" class="town-map" aria-labelledby="map-title">
+        <div v-if="tickError" class="tick-error" role="alert">
+          <span>{{ tickError }}</span>
+          <span>再次点击“推进回合”即可重试。</span>
+        </div>
+
         <div class="map-heading">
           <div>
             <p class="eyebrow">地点巡览</p>
@@ -113,6 +140,19 @@ onMounted(() => {
             <p v-else class="empty-location">此刻无人停留</p>
           </article>
         </div>
+
+        <section v-if="latestActions.length" class="action-telegram" aria-labelledby="telegram-title">
+          <header>
+            <p class="eyebrow">本回合回执</p>
+            <h2 id="telegram-title">行动电报</h2>
+          </header>
+          <ul>
+            <li v-for="action in latestActions" :key="action.npcId">
+              <strong>{{ npcName(action.npcId) }}</strong>
+              <span>{{ action.decision.reason }}</span>
+            </li>
+          </ul>
+        </section>
 
         <aside
           v-if="selectedNpcId"
