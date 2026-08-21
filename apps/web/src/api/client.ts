@@ -1,6 +1,8 @@
 import {
   ErrorResponseSchema,
+  NpcDetailResponseSchema,
   WorldResponseSchema,
+  type NpcDetailResponse,
   type WorldResponse
 } from '@aitown/contracts';
 
@@ -43,4 +45,25 @@ export async function getWorld(): Promise<WorldResponse> {
   }
 
   return world.data;
+}
+
+export async function getNpcDetail(npcId: string): Promise<NpcDetailResponse> {
+  const response = await fetch(`/api/npcs/${encodeURIComponent(npcId)}`);
+  const body = await readJson(response);
+
+  if (!response.ok) {
+    const error = ErrorResponseSchema.safeParse(body);
+    throw new ApiError(
+      error.success ? error.data.error.code : 'NPC_UNAVAILABLE',
+      error.success ? error.data.error.message : '镇民档案暂时不可用。',
+      response.status
+    );
+  }
+
+  const detail = NpcDetailResponseSchema.safeParse(body);
+  if (!detail.success) {
+    throw new ApiError('INVALID_NPC', '镇民档案格式不完整。', response.status);
+  }
+
+  return detail.data;
 }

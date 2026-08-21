@@ -1,13 +1,19 @@
 <script setup lang="ts">
-import type { NpcSummary } from '@aitown/contracts';
 import { storeToRefs } from 'pinia';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted } from 'vue';
 
+import { useNpcDetailStore } from './stores/npc-detail';
 import { useWorldStore } from './stores/world';
 
 const worldStore = useWorldStore();
 const { world, isLoading, loadError } = storeToRefs(worldStore);
-const selectedNpcId = ref<string | null>(null);
+const npcDetailStore = useNpcDetailStore();
+const {
+  selectedNpcId,
+  detail: npcDetail,
+  isLoading: isDetailLoading,
+  loadError: detailError
+} = storeToRefs(npcDetailStore);
 
 const locations = computed(() =>
   (world.value?.locations ?? []).map((location) => ({
@@ -15,10 +21,11 @@ const locations = computed(() =>
     npcs: (world.value?.npcs ?? []).filter((npc) => npc.locationId === location.id)
   }))
 );
-
-function selectNpc(npc: NpcSummary): void {
-  selectedNpcId.value = npc.id;
-}
+const detailLocationName = computed(() => {
+  const locationId = npcDetail.value?.locationId;
+  if (!locationId) return '';
+  return world.value?.locations.find((location) => location.id === locationId)?.name ?? locationId;
+});
 
 onMounted(() => {
   void worldStore.loadWorld();
@@ -92,7 +99,7 @@ onMounted(() => {
                   type="button"
                   :aria-pressed="selectedNpcId === npc.id"
                   :aria-label="`选择 ${npc.name}，${npc.identity}`"
-                  @click="selectNpc(npc)"
+                  @click="npcDetailStore.selectNpc(npc.id)"
                 >
                   <span class="npc-mark" aria-hidden="true">{{ npc.name.slice(0, 1) }}</span>
                   <span class="npc-copy">
@@ -106,6 +113,77 @@ onMounted(() => {
             <p v-else class="empty-location">此刻无人停留</p>
           </article>
         </div>
+
+        <aside
+          v-if="selectedNpcId"
+          class="detail-ledger"
+          aria-labelledby="detail-title"
+          aria-live="polite"
+        >
+          <div v-if="isDetailLoading" class="detail-state">
+            <span class="lamp-pulse" aria-hidden="true"></span>
+            正在调阅镇民档案…
+          </div>
+
+          <div v-else-if="detailError" class="detail-state detail-error" role="alert">
+            <p>{{ detailError }}</p>
+            <button class="retry-button" type="button" @click="npcDetailStore.retry">
+              重试详情
+            </button>
+          </div>
+
+          <template v-else-if="npcDetail">
+            <header class="detail-heading">
+              <div>
+                <p class="eyebrow">镇民档案 · {{ npcDetail.identity }}</p>
+                <h2 id="detail-title">{{ npcDetail.name }}</h2>
+              </div>
+              <span class="detail-seal">{{ npcDetail.currentAction }}</span>
+            </header>
+
+            <div class="detail-layout">
+              <dl class="profile-fields">
+                <div>
+                  <dt>姓名</dt>
+                  <dd>{{ npcDetail.name }}</dd>
+                </div>
+                <div>
+                  <dt>身份</dt>
+                  <dd>{{ npcDetail.identity }}</dd>
+                </div>
+                <div class="wide-field">
+                  <dt>性格</dt>
+                  <dd>{{ npcDetail.personality }}</dd>
+                </div>
+                <div>
+                  <dt>地点</dt>
+                  <dd>{{ detailLocationName }}</dd>
+                </div>
+                <div>
+                  <dt>状态</dt>
+                  <dd>{{ npcDetail.status }}</dd>
+                </div>
+                <div class="wide-field">
+                  <dt>当前行为</dt>
+                  <dd>{{ npcDetail.currentAction }}</dd>
+                </div>
+              </dl>
+
+              <section class="action-history" aria-labelledby="history-title">
+                <div class="history-heading">
+                  <p class="eyebrow">行动电报</p>
+                  <h3 id="history-title">最近三条记录</h3>
+                </div>
+                <ol>
+                  <li v-for="record in npcDetail.recentActions" :key="`${record.turn}-${record.description}`">
+                    <span>回合 {{ record.turn }}</span>
+                    <p>{{ record.description }}</p>
+                  </li>
+                </ol>
+              </section>
+            </div>
+          </template>
+        </aside>
       </section>
     </main>
 
