@@ -23,8 +23,8 @@
 | B06 | Backend/0.5d | T05 RED | M12,M15,M16 | 后台安全收口 | 给定恶意输入/密钥；请求；统一错误且无泄露/执行；内部故障返回安全5xx | API src / 其他 | API 安全测试+scan | ACCEPTED |
 | F05 | Frontend/0.5d | T05 RED | M17 | UI 状态/响应式/a11y | 给定慢/失败 API 与窄屏；操作；明确状态/可恢复/可访问；重复操作受阻 | web src / 其他 | 组件+E2E | ACCEPTED |
 | Q01 | Test/0.75d | 全生产任务 | M01-M19 | 独立全量报告 | 给定集成代码；跑门禁；全部0退出；skip/only/secret 任一存在则失败 | 测试报告 fixture / 生产 | lint/type/build/test/coverage/e2e/scan | ACCEPTED |
-| D01 | Lead/0.75d | Q01核心绿 | M18-M23 | 文档/env/演示 | 给定实测结果；记录；README/三截图齐全；未知字段显式占位 | 根/docs/contracts / app src/tests | 文件审查+截图 | GREEN |
-| Q02 | Lead+Test/0.75d | D01 | M01-M23 | 最终签署 | 给定干净环境；按README启动并连续两次门禁；全部有证据；live 条件缺失则整体阻塞 | docs/test报告 / 生产 | 两轮全门禁+clean start | DRAFT |
+| D01 | Lead/0.75d | Q01核心绿 | M18-M23 | 文档/env/演示 | 给定实测结果；记录；README/三截图齐全；未知字段显式占位 | 根/docs/contracts / app src/tests | 文件审查+截图 | ACCEPTED |
+| Q02 | Lead+Test/0.75d | D01 | M01-M23 | 最终签署 | 给定干净环境；按README启动并连续两次门禁；全部有证据；live 条件缺失则整体阻塞 | docs/test报告 / 生产 | 两轮全门禁+clean start | ACCEPTED |
 
 ## RED/GREEN 证据格式
 

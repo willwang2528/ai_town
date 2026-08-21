@@ -122,6 +122,7 @@ npm run dev
 - 独立报告：[tests/reports/q01.md](tests/reports/q01.md)
 - 汇总报告：[docs/test-report.md](docs/test-report.md)
 - 需求追踪：[docs/requirements-traceability.md](docs/requirements-traceability.md)
+- 差异安全审查：[docs/differential-review.md](docs/differential-review.md)
 - 小镇截图：[town.png](tests/e2e/artifacts/town.png)
 - 行动截图：[action.png](tests/e2e/artifacts/action.png)
 - 对话截图：[chat.png](tests/e2e/artifacts/chat.png)

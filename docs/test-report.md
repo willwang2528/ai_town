@@ -17,7 +17,18 @@
 | E2E | `env -u OPENAI_API_KEY -u OPENAI_MODEL npm run test:e2e` | 0 | Chromium 2/2 |
 | 空白检查 | `git diff --check` | 0 | PASS |
 
-Q01 独立原始概要见 `tests/reports/q01.md`。上述结果是已实际执行的单轮独立门禁；Q02 连续两轮与干净环境启动结果将在最终收口后追加。
+Q01 独立原始概要见 `tests/reports/q01.md`。
+
+## Q02 最终重复门禁与干净启动
+
+在最终 D01 提交上连续执行两轮相同门禁，两轮结果一致：
+
+| 轮次 | lint | typecheck | build | Vitest | E2E |
+|---:|---:|---:|---:|---:|---:|
+| 1 | Exit 0 | Exit 0 | Exit 0，104 modules | Exit 0，66/66 | Exit 0，2/2 |
+| 2 | Exit 0 | Exit 0 | Exit 0，104 modules | Exit 0，66/66 | Exit 0，2/2 |
+
+干净环境从当前 Git 提交克隆到独立临时目录：`npm ci` Exit 0（安装 340 packages，0 vulnerabilities）；`npm run dev` 后 Web `http://127.0.0.1:5173/` 返回 HTML，API `http://127.0.0.1:3001/api/world` 返回星灯镇、2 个地点与 2 名 NPC。随后以 SIGINT 停止两端服务并删除临时 clone。
 
 ## 关键 RED → GREEN
 

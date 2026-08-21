@@ -21,7 +21,7 @@
 | M15 | 密钥仅后台 env；`.env.example`；不泄露 | p3 工程安全 2 | Q01 scan + `.env.example` | PASS |
 | M16 | 不执行模型文本 | p3 工程安全 3 | Q01 scan + Provider 审查 | PASS |
 | M17 | loading、失败、恢复、防重复 | p2 模块 A；用户强化 | T04 + E2E failure/retry | PASS |
-| M18 | README 干净环境可启动 | p1/p4 运行与验收 | Q02 clean-start 待执行 | READY |
+| M18 | README 干净环境可启动 | p1/p4 运行与验收 | Q02：clean `npm ci` + `npm run dev` + Web/API 回执 | PASS |
 | M19 | 前后端、seed、env、测试、README | p3-p4 交付物 | 文件清单 + Q01 | PASS |
 | M20 | README 完整说明 | p4 README 要求 | README 审查 | PASS |
 | M21 | README 顶部候选信息 | p4 README 要求 | 未知字段显式占位 | PASS |
