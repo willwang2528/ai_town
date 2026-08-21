@@ -63,9 +63,51 @@ export const ErrorResponseSchema = z
   })
   .strict();
 
+const DecisionReasonSchema = z.string().trim().min(1).max(500);
+
+export const DecisionSchema = z.discriminatedUnion('action', [
+  z
+    .object({
+      action: z.literal('move'),
+      target: IdentifierSchema,
+      reason: DecisionReasonSchema
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('work'),
+      target: IdentifierSchema.optional(),
+      reason: DecisionReasonSchema
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('rest'),
+      reason: DecisionReasonSchema
+    })
+    .strict()
+]);
+
+export const TickActionSchema = z
+  .object({
+    npcId: IdentifierSchema,
+    decision: DecisionSchema
+  })
+  .strict();
+
+export const TickResponseSchema = z
+  .object({
+    world: WorldResponseSchema,
+    actions: z.array(TickActionSchema).min(1)
+  })
+  .strict();
+
 export type Location = z.infer<typeof LocationSchema>;
 export type NpcSummary = z.infer<typeof NpcSummarySchema>;
 export type ActionRecord = z.infer<typeof ActionRecordSchema>;
 export type WorldResponse = z.infer<typeof WorldResponseSchema>;
 export type NpcDetailResponse = z.infer<typeof NpcDetailResponseSchema>;
 export type ErrorResponse = z.infer<typeof ErrorResponseSchema>;
+export type Decision = z.infer<typeof DecisionSchema>;
+export type TickAction = z.infer<typeof TickActionSchema>;
+export type TickResponse = z.infer<typeof TickResponseSchema>;
