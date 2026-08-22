@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+playwright-report/
+test-results/
+tmp/
+.playwright-cli/
+.DS_Store
+.codex/
+.learnings/
+
